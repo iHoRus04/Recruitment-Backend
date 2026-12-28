@@ -11,7 +11,7 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 app.use(
   cors({
-    origin: "https://recruitment-backend-nik7.onrender.com",
+    origin: "https://recruitment-project-six.vercel.app",
     credentials: true,
   }),
 );
