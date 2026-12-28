@@ -1,0 +1,105 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  CANDIDATE
+  COMPANY_ADMIN
+  COMPANY_MEMBER
+  ADMIN
+}
+
+model Job {
+  id           Int       @id @default(autoincrement())
+  name         String
+  idCompany    Int
+  salary       String?
+  tags         String[]  @default([])
+  city         String[]  @default([])
+  description  String
+  status       Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  expiryAt     DateTime?
+  applications Cv[]
+  company Company @relation(fields: [idCompany], references: [id])
+}
+
+model Cv {
+  id          Int      @id @default(autoincrement())
+  idJob       Int
+  fullName    String
+  phone       String
+  email       String
+  description String
+  linkProject String?
+  resumeFileKey String?
+  resumeFileName String?
+  resumeFileSize Int?
+  city        String
+  statusRead  Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  job Job @relation(fields: [idJob], references: [id])
+
+  @@index([idJob])
+}
+
+
+model Company {
+  id             Int      @id @default(autoincrement())
+  companyName    String
+  email          String?
+  phone          String?
+  address        String?
+  website        String?
+  quantityPeople String?
+  workingTime    String?
+  description    String?
+  detail         String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  jobs Job[]
+  users User[]
+}
+
+model User {
+  id           Int       @id @default(autoincrement())
+  email        String    @unique
+  passwordHash String
+  role         UserRole  @default(CANDIDATE)
+  companyId    Int?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  refreshTokens RefreshToken[]
+  company Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
+
+
+  @@index([companyId])
+}
+
+model RefreshToken {
+  id        Int       @id @default(autoincrement())
+  tokenHash String    @unique
+  userId    Int
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+  remember Boolean @default(false)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
