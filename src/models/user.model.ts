@@ -86,3 +86,13 @@ export function revokeRefreshTokenByHash(tokenHash: string) {
     },
   });
 }
+
+export function pruneStaleRefreshTokens(userId: number) {
+  const now = new Date();
+  return prisma.refreshToken.deleteMany({
+    where: {
+      userId,
+      OR: [{ expiresAt: { lte: now } }, { revokedAt: { not: null } }],
+    },
+  });
+}

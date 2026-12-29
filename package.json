@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node --import dotenv/config --import tsx --test tests/cv-upload.test.mjs",
+    "test": "node --import dotenv/config --import tsx --test \"tests/*.test.mjs\"",
     "dev": "tsx watch src/server.ts",
     "build": "prisma generate",
     "start": "tsx src/server.ts",
@@ -32,7 +32,6 @@
     "@types/jsonwebtoken": "^9.0.10",
     "@types/multer": "^2.3.0",
     "@types/node": "^26.6.12",
-    "nodemon": "^3.1.14",
     "prisma": "^7.10.1",
     "tsx": "^4.23.16",
     "typescript": "^7.0.2"

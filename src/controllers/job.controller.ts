@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import { Prisma } from "../../generated/prisma/client.ts";
 import {
   createJob,
   deleteJob,
@@ -83,7 +84,6 @@ export async function postJob(req: Request, res: Response) {
     description,
     status,
     expiryAt,
-    createdAt,
   } = body;
   const requestedCompanyId = Number(idCompany);
   const companyId =
@@ -103,9 +103,6 @@ export async function postJob(req: Request, res: Response) {
     return res.status(400).json({ message: "expiryAt must be a valid date" });
   }
 
-  if (typeof createdAt !== "string" || Number.isNaN(Date.parse(createdAt))) {
-    return res.status(400).json({ message: "createdAt must be a valid date" });
-  }
   if (
     !isNonEmptyString(name) ||
     !Number.isSafeInteger(companyId) ||
@@ -144,7 +141,6 @@ export async function postJob(req: Request, res: Response) {
     description: description.trim(),
     status: status,
     expiryAt: new Date(expiryAt),
-    createdAt: new Date(createdAt),
   });
 
   return res.status(201).json(createdJob);
@@ -187,7 +183,7 @@ export async function patchJob(req: Request, res: Response) {
     ) {
       return res.status(400).json({ message: "expiryAt must be a valid date" });
     }
-    data.expiryAt = body.expiryAt.trim();
+    data.expiryAt = new Date(body.expiryAt);
   }
 
   if ("name" in body) {
@@ -250,6 +246,10 @@ export async function patchJob(req: Request, res: Response) {
     data.description = body.description.trim();
   }
 
+  if (Object.keys(data).length === 0) {
+    return res.status(400).json({ message: "No valid fields to update" });
+  }
+
   const updatedJob = await updateJob(id, data);
   return res.json(updatedJob);
 }
@@ -276,6 +276,19 @@ export async function removeJob(req: Request<{ id: string }>, res: Response) {
     return;
   }
 
-  const deletedJob = await deleteJob(id);
-  return res.json(deletedJob);
+  try {
+    const deletedJob = await deleteJob(id);
+    return res.json(deletedJob);
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2003"
+    ) {
+      return res.status(409).json({
+        message:
+          "Cannot delete a job that already has applications; close it instead",
+      });
+    }
+    throw error;
+  }
 }

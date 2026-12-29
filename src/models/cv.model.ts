@@ -31,6 +31,17 @@ export function findDuplicateCvForJob(idJob: number, email: string, phone: strin
   });
 }
 
+export function findAllCvs() {
+  return prisma.cv.findMany({
+    orderBy: {
+      createdAt: "desc",
+    },
+    include: {
+      job: true,
+    },
+  });
+}
+
 export function findCvByCom(idCompany: number) {
   return prisma.cv.findMany({
     where: {

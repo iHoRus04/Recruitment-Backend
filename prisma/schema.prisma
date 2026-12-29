@@ -53,6 +53,8 @@ model Cv {
 
   job Job @relation(fields: [idJob], references: [id])
 
+  @@unique([idJob, email])
+  @@unique([idJob, phone])
   @@index([idJob])
 }
 

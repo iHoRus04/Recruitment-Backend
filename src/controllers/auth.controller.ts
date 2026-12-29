@@ -6,6 +6,7 @@ import {
   createRefreshToken,
   findRefreshTokenByHash,
   findUserByEmail,
+  pruneStaleRefreshTokens,
   revokeRefreshTokenByHash,
   rotateRefreshToken,
 } from "../models/user.model.ts";
@@ -29,6 +30,17 @@ type RegistrationBody = {
   password: string;
   company: CompanyRegistrationData;
 };
+
+function getRefreshCookieOptions() {
+  const isProduction = process.env.NODE_ENV === "production";
+  return {
+    httpOnly: true,
+    secure: isProduction,
+    // Cross-site refresh cookie (Vercel -> Render) requires SameSite=None with Secure in production.
+    sameSite: (isProduction ? "none" : "lax") as "none" | "lax",
+    path: "/api/auth",
+  };
+}
 
 // Kiểm tra dữ liệu đăng ký trước khi sử dụng các trường bên trong.
 function isRegistrationBody(value: unknown): value is RegistrationBody {
@@ -161,7 +173,7 @@ export async function login(req: Request, res: Response) {
   if (typeof body.password !== "string" || body.password.length < 8) {
     return res.status(400).json({ message: "Invalid password data" });
   }
-  // remember là tùy chọn; khi không gửi hoặc không phải true thì dùng phiên 1 giờ.
+  // remember là tùy chọn; khi không gửi hoặc không phải true thì dùng phiên 24 giờ.
   if (body.remember !== undefined && typeof body.remember !== "boolean") {
     return res.status(400).json({ message: "Invalid remember data" });
   }
@@ -170,11 +182,11 @@ export async function login(req: Request, res: Response) {
   const email = body.email.trim().toLowerCase();
   const user = await findUserByEmail(email);
   if (!user) {
-    return res.status(401).json({ message: "Incorect email or password!" });
+    return res.status(401).json({ message: "Incorrect email or password!" });
   }
   const password = await bcrypt.compare(body.password, user.passwordHash);
   if (!password) {
-    return res.status(401).json({ message: "Incorect email or password!" });
+    return res.status(401).json({ message: "Incorrect email or password!" });
   }
   const jwtSecret = process.env.JWT_SECRET;
   if (!jwtSecret) {
@@ -189,6 +201,7 @@ export async function login(req: Request, res: Response) {
     ? 7 * 24 * 60 * 60 * 1000
     : 24 * 60 * 60 * 1000;
 
+  await pruneStaleRefreshTokens(user.id);
   await createRefreshToken({
     tokenHash,
     userId: user.id,
@@ -204,10 +217,7 @@ export async function login(req: Request, res: Response) {
     },
   );
   res.cookie("refreshToken", refreshToken, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/api/auth",
+    ...getRefreshCookieOptions(),
     ...(remember ? { maxAge: refreshLifetime } : {}),
   });
   return res.json({
@@ -228,12 +238,7 @@ export async function refreshToken(req: Request, res: Response) {
 
   // Hàm dùng lại để xóa cookie với đúng path và các tùy chọn đã dùng khi tạo cookie.
   const clearCookie = () =>
-    res.clearCookie("refreshToken", {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      path: "/api/auth",
-    });
+    res.clearCookie("refreshToken", getRefreshCookieOptions());
 
   // Cookie có thể thiếu hoặc không phải chuỗi, nên không được dùng để tra DB.
   if (typeof rawToken !== "string") {
@@ -298,17 +303,9 @@ export async function refreshToken(req: Request, res: Response) {
       .json({ message: "Invalid or expired refresh token" });
   }
 
-  // as const giữ "lax" ở dạng literal để TypeScript khớp kiểu SameSite của Express.
-  const cookieOptions = {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax" as const,
-    path: "/api/auth",
-  };
-
   // Spread gộp tùy chọn cookie; chỉ thêm maxAge khi người dùng chọn ghi nhớ.
   res.cookie("refreshToken", newRawToken, {
-    ...cookieOptions,
+    ...getRefreshCookieOptions(),
     ...(storedToken.remember
       ? { maxAge: storedToken.expiresAt.getTime() - Date.now() }
       : {}),
@@ -329,12 +326,7 @@ export async function logout(req: Request, res: Response) {
     await revokeRefreshTokenByHash(tokenHash);
   }
 
-  res.clearCookie("refreshToken", {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/api/auth",
-  });
+  res.clearCookie("refreshToken", getRefreshCookieOptions());
 
   return res.status(204).end();
 }

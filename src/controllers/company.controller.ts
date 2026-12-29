@@ -134,6 +134,12 @@ export async function getCompany(req: Request<{ id: string }>, res: Response) {
   return res.json(company);
 }
 
+function normalizeOptionalString(
+  value: string | null | undefined,
+): string | null {
+  return typeof value === "string" ? value.trim() || null : null;
+}
+
 export async function postCompany(req: Request, res: Response) {
   if (!requirePlatformAdmin(req, res)) {
     return;
@@ -158,15 +164,15 @@ export async function postCompany(req: Request, res: Response) {
   } = body;
 
   const company = await createCompany({
-    companyName,
-    email,
-    phone,
-    address,
-    website,
-    quantityPeople,
-    workingTime,
-    description,
-    detail,
+    companyName: companyName.trim(),
+    email: normalizeOptionalString(email),
+    phone: normalizeOptionalString(phone),
+    address: normalizeOptionalString(address),
+    website: normalizeOptionalString(website),
+    quantityPeople: normalizeOptionalString(quantityPeople),
+    workingTime: normalizeOptionalString(workingTime),
+    description: normalizeOptionalString(description),
+    detail: normalizeOptionalString(detail),
   });
   return res.status(201).json(company);
 }
@@ -201,37 +207,28 @@ export async function patchCompany(
     data.companyName = body.companyName.trim();
   }
   if (body.email !== undefined) {
-    data.email = typeof body.email === "string" ? body.email.trim() || null : null;
+    data.email = normalizeOptionalString(body.email);
   }
   if (body.phone !== undefined) {
-    data.phone = typeof body.phone === "string" ? body.phone.trim() || null : null;
+    data.phone = normalizeOptionalString(body.phone);
   }
   if (body.address !== undefined) {
-    data.address = typeof body.address === "string" ? body.address.trim() || null : null;
+    data.address = normalizeOptionalString(body.address);
   }
   if (body.website !== undefined) {
-    data.website = typeof body.website === "string" ? body.website.trim() || null : null;
+    data.website = normalizeOptionalString(body.website);
   }
   if (body.quantityPeople !== undefined) {
-    data.quantityPeople =
-      typeof body.quantityPeople === "string"
-        ? body.quantityPeople.trim() || null
-        : null;
+    data.quantityPeople = normalizeOptionalString(body.quantityPeople);
   }
   if (body.workingTime !== undefined) {
-    data.workingTime =
-      typeof body.workingTime === "string"
-        ? body.workingTime.trim() || null
-        : null;
+    data.workingTime = normalizeOptionalString(body.workingTime);
   }
   if (body.description !== undefined) {
-    data.description =
-      typeof body.description === "string"
-        ? body.description.trim() || null
-        : null;
+    data.description = normalizeOptionalString(body.description);
   }
   if (body.detail !== undefined) {
-    data.detail = typeof body.detail === "string" ? body.detail.trim() || null : null;
+    data.detail = normalizeOptionalString(body.detail);
   }
 
   const updatedCompany = await updateCompany(id, data);

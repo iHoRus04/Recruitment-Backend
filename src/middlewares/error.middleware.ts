@@ -1,5 +1,6 @@
 import type { ErrorRequestHandler } from "express";
 import multer from "multer";
+import { Prisma } from "../../generated/prisma/client.ts";
 
 export const errorHandler: ErrorRequestHandler = (
   error,
@@ -21,6 +22,15 @@ export const errorHandler: ErrorRequestHandler = (
   }
   if (error instanceof Error && error.message === "Only PDF files are accepted") {
     return res.status(400).json({ message: error.message });
+  }
+
+  if (error instanceof Prisma.PrismaClientKnownRequestError) {
+    if (error.code === "P2025") {
+      return res.status(404).json({ message: "Resource not found" });
+    }
+    if (error.code === "P2002") {
+      return res.status(409).json({ message: "Resource already exists" });
+    }
   }
 
   console.error(error);
